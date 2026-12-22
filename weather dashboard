@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Dashboard</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: Verdana, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }
+  form { display: flex; gap: .5rem; }
+  input, button { font: inherit; padding: .6rem; }
+  input { flex: 1; min-width: 0; }
+  li { display: flex; justify-content: space-between; padding: .6rem 0; border-bottom: 1px solid #8886; }
+  ul { padding: 0; }
+</style>
+</head>
+<body>
+<h1>Weather Dashboard</h1>
+<form>
+  <input id="city" aria-label="City name" placeholder="Enter a city" required>
+  <button>Search</button>
+</form>
+<h2 id="status" aria-live="polite"></h2>
+<ul id="days"></ul>
+<p><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p>
+<script>
+const status = document.getElementById("status");
+const days = document.getElementById("days");
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Request failed");
+  return res.json();
+}
+
+document.querySelector("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const city = document.getElementById("city").value.trim();
+  status.textContent = "Loading…";
+  days.replaceChildren();
+  try {
+    const geo = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`);
+    if (!geo.results) { status.textContent = "City not found. Check the spelling."; return; }
+    const { latitude, longitude, name, country } = geo.results[0];
+    const data = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+    status.textContent = [name, country].filter(Boolean).join(", ");
+    data.daily.time.forEach((day, i) => {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      const temp = document.createElement("span");
+      label.textContent = day;
+      temp.textContent = `${data.daily.temperature_2m_min[i]}° to ${data.daily.temperature_2m_max[i]}°C`;
+      li.append(label, temp);
+      days.append(li);
+    });
+  } catch {
+    status.textContent = "Couldn't load the weather. Try again.";
+  }
+});
+</script>
+</body>
+</html>
